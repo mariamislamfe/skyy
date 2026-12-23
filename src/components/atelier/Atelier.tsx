@@ -1,11 +1,10 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorldId } from "@/lib/worlds";
 import { formatPrice } from "@/lib/money";
 import { AddButton, type AddPayload } from "@/components/shop/AddButton";
-import { Arrow } from "@/components/shop/icons";
 import { SeasonAtmosphere } from "@/components/shop/SeasonAtmosphere";
 import { useSeason } from "@/components/shop/SeasonProvider";
 import { createSilk, dyed, FABRICS, mixFabric, type BottleDraw } from "./silk";
@@ -57,7 +56,7 @@ const NOTES: Record<WorldId, Note[]> = {
 };
 
 const SIDE = (i: number) => (i % 2 === 0 ? 1 : -1); // 1st bottom-right, 2nd upper-left, …
-const slopeOf = (i: number) => (SIDE(Math.max(0, i)) > 0 ? 0.42 : 1.4); // the cloth keeps clear of the words
+const slopeOf = (i: number) => (i < 0 ? 0.95 : SIDE(i) > 0 ? 0.42 : 1.4); // the cloth keeps clear of the words
 const STEP = 1.2; // viewport-heights of scroll per fragrance
 
 export function Atelier({ items: all }: { items: StageItem[] }) {
@@ -69,7 +68,10 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
   // at christmas noël opens the show
   const xmas = season.id === "christmas";
   const items = useMemo(() => (xmas ? [...all].sort((a, b) => Number(b.world === "noel") - Number(a.world === "noel")) : all), [all, xmas]);
-  const lead = items[0];
+  /* the look being worn in the opening */
+  const [look, setLook] = useState(0);
+  const wear = useRef<(i: number) => void>(() => {});
+  const lead = items[look] ?? items[0];
   const noelAt = items.findIndex((i) => i.world === "noel");
   const accent = season.id === "signature" || season.id === "christmas" ? "" : season.tokens.accent;
 
@@ -123,15 +125,20 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       return mobile ? { x: s * W * 0.12, y: s * H * 0.02, r: s * -9, s: 0.88 } : { x: s * W * 0.2, y: s * H * 0.05, r: s * -10, s: 1 };
     };
 
-    /* opening: the whole collection, standing on a rising wave */
-    const drop: number[] = items.map((_, i) => (i === 0 || (reduced && items[i].world !== "noel") ? 1 : 0)), lift = items.map(() => 0);
-    let over = -1;
-    const away = (i: number) => i > 0 && items[i].world === "noel"; // santa's hat only joins the line-up at christmas
-    const spare = items.some((_, i) => away(i)) ? 0.5 : 0;
-    const line = () => (mobile ? { h: H * 0.285, x0: -W * 0.33, step: W * 0.22, y: H * 0.205, rise: H * 0.008 } : { h: Math.min(H * 0.54, W * 0.34), x0: -W * 0.085, step: W * 0.157, y: H * 0.165, rise: H * 0.012 });
-    const stand = (i: number) => {
-      const l = line();
-      return { x: l.x0 + (i + spare) * l.step, y: l.y - i * l.rise + (i % 2 ? -1 : 1) * H * 0.02, r: [9, -7, 8, -9][i % 4], s: l.h / bh };
+    /* opening: the bottle in its gown. Changing looks is a twirl. */
+    const looks = items.map((_, i) => i).filter((i) => i === 0 || items[i].world !== "noel"); // santa's hat only at christmas
+    const stand = () => (mobile ? { x: W * 0.2, y: H * 0.145, r: 5, h: H * 0.32 } : { x: W * 0.215, y: -H * 0.085, r: 6, h: Math.min(H * 0.6, W * 0.42) });
+    let face = 0, was = 0, next = 0, turn = 1, want = 0, spin = 0, idle = 0, touched = false;
+    const ready = (i: number) => (silk ? silk.has(i) : "flat" in pin.dataset);
+    const choose = (i: number) => {
+      want = i;
+      idle = 0;
+      setLook(i);
+      loop();
+    };
+    wear.current = (i) => {
+      touched = true;
+      choose(i);
     };
 
     const frame = (now: number) => {
@@ -149,24 +156,35 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       push *= Math.exp(-dt * 1.5);
       if (silk?.has(0)) shown = Math.min(1, shown + dt / 1.7);
 
-      const heroPose = stand(0);
-      items.forEach((_, i) => {
-        if (i && !away(i) && (silk ? silk.has(i) && shown > i * 0.12 : "flat" in pin.dataset)) drop[i] = Math.min(1, drop[i] + dt / 1.15);
-        lift[i] += ((i === over && p < 0.2 ? 1 : 0) - lift[i]) * (1 - Math.exp(-dt * 7));
-      });
+      const S = stand(), heroPose = { x: S.x, y: S.y, r: S.r, s: S.h / bh };
+      if (p > 0.04 && want) choose(0); // the first fragrance is the one that travels on
+      if (!touched && !reduced && p < 0.02 && shown >= 1 && looks.length > 1 && (idle += dt) > 4.6) choose(looks[(looks.indexOf(want) + 1) % looks.length]);
+      if (turn >= 1 && want !== next && ready(want)) {
+        was = next;
+        next = want;
+        turn = 0;
+      }
+      if (turn < 1) {
+        turn = reduced ? 1 : Math.min(1, turn + dt / (p > 0.04 ? 0.5 : 1.25));
+        face = turn < 0.5 ? was : next;
+      }
+      const tt = smooth(turn), whirl = turn < 1 ? Math.sin(Math.PI * turn) : 0;
+      spin += dt * 0.05 + whirl * dt * 5.5;
       const draw: BottleDraw[] = [];
       const pose: { x: number; y: number }[] = [];
       items.forEach((_, i) => {
-        const P = place(i);
+        const P = place(p < 1 && i === face ? 0 : i);
         const t = i === 0 && p < 1 ? 0 : p - (i + 1); // −1 below, 0 resting, 1 gone through the top
         let { x, y, r, s } = P;
-        let o = 1;
-        if (i === 0 && p < 1) {
+        let o = 1, sx = 1;
+        if (p < 1 && (i === 0 || i === face)) {
           const e = ease(p);
           x = heroPose.x + (P.x - heroPose.x) * e;
           y = heroPose.y + (P.y - heroPose.y) * e;
           r = heroPose.r + (P.r - heroPose.r) * e;
           s = heroPose.s + (P.s - heroPose.s) * e;
+          if (i !== face) o = 0;
+          if (turn < 1) sx = 0.45 + 0.55 * Math.abs(Math.cos(Math.PI * tt)); // glass has a side, too
         } else {
           const k = Math.sign(t) * smooth(clamp(Math.abs(t)));
           x = P.x * (1 - 1.7 * k * k);
@@ -174,29 +192,15 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
           r = P.r + k * 26;
           s = P.s * (1 - 0.18 * Math.abs(k));
           o = Math.abs(t) >= 1 ? 0 : 1;
-          if (p < 1) {
-            /* the others step down from the line-up and wait for their turn below */
-            const e = ease(clamp(p * 1.2 - i * 0.05)), h = stand(i), d = (1 - drop[i]) ** 3;
-            x = h.x + (x - h.x) * e;
-            y = h.y - d * H * 1.2 + (y - h.y) * e;
-            r = h.r - d * 40 + (r - h.r) * e;
-            s = h.s + (s - h.s) * e;
-            o = e < 1 && drop[i] > 0 ? 1 : 0;
-          }
-        }
-        if (lift[i] > 0.001) {
-          y -= lift[i] * H * 0.035;
-          r *= 1 - lift[i] * 0.7;
-          s *= 1 + lift[i] * 0.05;
         }
         y += Math.sin(clock * 0.9 + i) * H * 0.006;
         r += mx * 2.2;
         pose[i] = { x, y };
         const b = bottles[i];
-        b.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${r}deg) scale(${s})`;
+        b.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${r}deg) scale(${s * sx}, ${s})`;
         b.style.visibility = o ? "visible" : "hidden";
-        if (o) draw.push({ i, x: x / (H / 2), y: -(y + (anchor - 0.5) * H) / (H / 2), h: (bh * s) / (H / 2), rot: (r * Math.PI) / 180, o, top: p < 1 && i % 2 === 1 });
-        if (silk && (Math.abs(p - i - 1) < 1.6 || (p < 0.5 && silk.has(0)))) silk.load(i);
+        if (o) draw.push({ i, x: x / (H / 2), y: -(y + (anchor - 0.5) * H) / (H / 2), h: (bh * s) / (H / 2), rot: (r * Math.PI) / 180, o, sx });
+        if (silk && (Math.abs(p - i - 1) < 1.6 || (p < 0.5 && shown >= 1))) silk.load(i);
 
         const ct = p - (i + 1), co = 1 - clamp((Math.abs(ct) - 0.16) / 0.24);
         copies[i].style.opacity = String(co);
@@ -249,9 +253,12 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
         const from = seg === 0 ? heroPose : place(seg - 1), to = place(seg);
         const swell = seg === 0 ? Math.sin(Math.PI * f) ** 2 * 0.12 : Math.sin(Math.PI * f) ** 4;
         const ax = from.x + (to.x - from.x) * e, ay = from.y + (to.y - from.y) * e;
-        const drape = seg === 0 ? 0 : 1, l = line(), m = 1 - smooth(clamp(p / 0.7));
+        const drape = seg === 0 ? 0 : 1;
         const bs = from.s + (to.s - from.s) * e;
-        const cloth = mixFabric(fabrics[seg], fabrics[seg + 1], e);
+        const worn = (i: number) => (i === 0 ? fabrics[0] : FABRICS[items[i].world]);
+        const cloth = mixFabric(seg === 0 ? mixFabric(worn(was), worn(next), tt) : fabrics[seg], fabrics[seg + 1], e);
+        const m = 1 - smooth(clamp(p / 0.62)), u = shown - 1;
+        cloth.sheer *= 1 - m;
         silk.draw({
           time: clock,
           fabric: { ...cloth, width: cloth.width * (mobile ? 0.62 : 1) },
@@ -264,18 +271,21 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
           swell,
           narrow: mobile ? 0.1 : 0.125,
           wind,
-          reveal: 1 - (1 - shown) ** 3,
+          reveal: shown > 0 ? 1 : 0,
           px: tx * (W / H),
           py: -ty,
           push,
-          weave: {
+          gown: {
             m,
-            x0: (l.x0 + spare * l.step) / (H / 2),
-            step: l.step / (H / 2),
-            y: -(l.y + (anchor - 0.5) * H + l.h * 0.27) / (H / 2),
-            slope: l.rise / l.step,
-            width: mobile ? 0.085 : 0.15,
-            fabrics: items.map((it) => mixFabric(accent ? fabrics[0] : FABRICS[it.world], cloth, 1 - m)),
+            x: (ax + bh * bs * (mobile ? -0.012 : -0.018)) / (H / 2),
+            waist: -(ay + (anchor - 0.5) * H + bh * bs * 0.2) / (H / 2),
+            w: ((bh * bs) / (H / 2)) * 0.225,
+            len: mobile ? 0.3 : 0.86,
+            hem: mobile ? 0.19 : 0.5,
+            train: mobile ? 0.95 : 2.6,
+            spin,
+            flare: whirl * 0.55,
+            open: Math.max(0.02, 1 + 2.2 * u ** 3 + 1.2 * u * u), // falls, overshoots, settles
           },
           bottles: draw,
         });
@@ -315,22 +325,15 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       push = Math.min(1, push + Math.hypot(e.clientX - lx, e.clientY - ly) / 260);
       lx = e.clientX;
       ly = e.clientY;
-      over = p < 0.2 && e.pointerType === "mouse" ? hit(e) : -1;
-      pin.style.cursor = over >= 0 ? "pointer" : "";
     };
-    const hit = (e: MouseEvent) => {
-      const r = pin.getBoundingClientRect(), l = line();
-      const X = e.clientX - r.left - W / 2, Y = e.clientY - r.top - anchor * H;
-      return items.findIndex((_, i) => !away(i) && Math.abs(X - stand(i).x) < l.h * 0.2 && Math.abs(Y - stand(i).y) < l.h * 0.5);
-    };
-    /* pick a bottle from the line-up and go to its scene */
-    const pick = (e: MouseEvent) => {
-      if (p > 0.2 || (e.target as Element).closest("a, button")) return;
-      const i = hit(e);
-      if (i >= 0) dots[i]?.click();
-    };
-    pin.addEventListener("click", pick);
     const tap = () => (push = 1);
+    /* touch the dress: it twirls into the next look */
+    const twirl = (e: MouseEvent) => {
+      if (p > 0.04 || turn < 1 || (e.target as Element).closest("a, button")) return;
+      const r = pin.getBoundingClientRect(), S = stand();
+      if (Math.abs(e.clientX - r.left - W / 2 - S.x) < S.h * 0.5) wear.current(looks[(looks.indexOf(want) + 1) % looks.length]);
+    };
+    pin.addEventListener("click", twirl);
     const size = () => {
       measure();
       silk?.resize();
@@ -353,8 +356,7 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       ro.disconnect();
       removeEventListener("scroll", loop);
       document.removeEventListener("visibilitychange", wake);
-      pin.removeEventListener("click", pick);
-      pin.style.cursor = "";
+      pin.removeEventListener("click", twirl);
       pin.removeEventListener("pointermove", move);
       pin.removeEventListener("pointerdown", tap);
       silk?.destroy();
@@ -379,7 +381,7 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
         <header className="at-hero" data-dressed={accent ? "" : undefined}>
           <p className="at-hero__pre">SKKY isn’t just a fragrance.</p>
           <p className="at-foot__cue">
-            touch the fabric · pick a bottle <Arrow />
+            touch the dress for the next look
           </p>
           <h1 className="at-hero__title display">
             <span className="at-line">
@@ -420,13 +422,21 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
         <div className="at-foot">
           <div>
             {season.greeting.en && <p className="label">{season.greeting.en}</p>}
-            <p className="at-foot__lead">
-              {lead.title},
-              {accent ? <br /> : " "}
-              dressed in {accent ? "the season’s silk" : CLOTH[lead.world]}.
+            <p className="at-foot__lead" aria-live="polite">
+              {lead.title}, dressed in {accent && lead === items[0] ? "the season’s silk" : CLOTH[lead.world]}.
             </p>
+            <div className="at-looks" role="group" aria-label="try another look">
+              {items.map(
+                (it, i) =>
+                  (i === 0 || it.world !== "noel") && (
+                    <button key={it.world} type="button" onClick={() => wear.current(i)} aria-pressed={it === lead} aria-label={`${it.title} in ${CLOTH[it.world]}`} data-world={it.world}>
+                      <span style={i === 0 && accent ? { background: accent } : undefined} />
+                    </button>
+                  ),
+              )}
+            </div>
             <div className="at-foot__cta">
-              {lead.quick && <AddButton item={lead.quick} className="btn" label="add to bag" />}
+              {lead.quick && <AddButton key={lead.world} item={lead.quick} className="btn" label="add to bag" />}
               <Link href="/collections/fragrance" className="st-link">
                 all fragrances
               </Link>
