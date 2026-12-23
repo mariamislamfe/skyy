@@ -1,0 +1,123 @@
+/* ───────── home: sets + oils (white editorial) ───────── */
+.home-head {
+  padding-top: clamp(80px, 12vh, 140px);
+  padding-bottom: clamp(24px, 4vh, 48px);
+}
+.home-head .label {
+  margin: 0 0 14px;
+  color: var(--ink-3);
+}
+.home-head h2 {
+  margin: 0;
+  font-size: clamp(44px, 5.4vw, 92px);
+  line-height: 0.92;
+}
+.home-head em {
+  color: #c0567a;
+}
+
+/* oils */
+.oils2 {
+  padding-bottom: clamp(80px, 12vh, 140px);
+  background: #fff;
+}
+.oils2__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 48px);
+}
+.oil {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.oil__still {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: min(54svh, 500px);
+  margin-bottom: 18px;
+}
+.oil__still::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: -2%;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(40, 24, 24, 0.13), transparent);
+}
+.oil__still img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 22px 20px rgba(40, 24, 24, 0.14));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: oil-float 5.5s ease-in-out infinite alternate;
+}
+.oil:nth-child(2) .oil__still img { animation-delay: -1.8s; }
+.oil:nth-child(3) .oil__still img { animation-delay: -3.6s; }
+@keyframes oil-float {
+  from { translate: 0 0; }
+  to { translate: 0 -3%; }
+}
+.oil:hover .oil__still img {
+  transform: translateY(-2%) rotate(-2deg);
+}
+/* a slow light across the glass, only while looked at */
+.oil__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.7) 50%, transparent 62%) 120% 0 / 260% 100% no-repeat;
+  -webkit-mask: var(--m) center / contain no-repeat;
+  mask: var(--m) center / contain no-repeat;
+  animation: oil-sheen 7s cubic-bezier(0.4, 0, 0.2, 1) infinite, oil-float 5.5s ease-in-out infinite alternate;
+}
+.oil:nth-child(2) .oil__sheen { animation-delay: -2.3s, -1.8s; }
+.oil:nth-child(3) .oil__sheen { animation-delay: -4.6s, -3.6s; }
+@keyframes oil-sheen {
+  0%, 55% { background-position: 120% 0; }
+  85%, 100% { background-position: -20% 0; }
+}
+.oil__name {
+  margin: 0;
+  font-size: clamp(30px, 2.6vw, 44px);
+  font-style: italic;
+}
+.oil__meta {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 760px) {
+  .oils2__row {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 12px;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+  }
+  .oil {
+    flex: 0 0 72vw;
+    scroll-snap-align: center;
+  }
+  .oil__still {
+    height: 46svh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.oil__still img {
+    transition: none;
+  }
+.oil__still img,
+.oil__sheen {
+    animation: none !important;
+  }
+  .oil__sheen {
+    display: none;
+  }
+}

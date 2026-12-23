@@ -1,0 +1,26 @@
+/* ───────── the sets, hung on a wardrobe rail ───────── */
+.rail { position: relative; padding: calc(var(--header-h) + 5svh) 0 10svh; overflow: hidden; background: #fff; }
+.rail__title { max-width: none; font-size: clamp(46px, 7vw, 120px); line-height: 0.9; letter-spacing: -0.035em; }
+.rail__row { --b: min(24vw, 43svh, 380px); position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 5svh; padding: 0 var(--pad); outline-offset: -4px; }
+/* the bar */
+.rail__row::before { content: ""; position: absolute; inset-inline: 0; top: 0; z-index: 2; height: 12px; background: linear-gradient(#8f8a8c, #fff 28%, #cfcacb 46%, #6f696c 82%, #a9a4a6); box-shadow: 0 12px 16px -6px rgba(40, 20, 28, 0.25); }
+.hang { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hang__still { position: relative; display: block; width: 100%; height: calc(var(--b) * 1.42); }
+.hang__bob { position: absolute; top: 5px; left: 50%; width: calc(var(--b) * var(--h) * var(--ar)); margin-left: calc(var(--b) * var(--h) * var(--ar) * -1 - 3px); transform-origin: 50% 0; will-change: transform; }
+.hang__bob[data-k="1"] { margin-left: 3px; }
+/* satin tape: loops over the bar, ends at the cap */
+.hang__tape { display: block; width: 9px; height: calc(var(--b) * (1.2 - var(--h)) * 0.75 + 34px); margin: 0 auto -5px; background: linear-gradient(90deg, #c9587f, #fbd9e3 35%, #f3a9c1 60%, #cf6a8c); }
+.hang__bob[data-k="1"] .hang__tape { height: calc(var(--b) * (1.2 - var(--h)) * 0.75 + 62px); background: linear-gradient(90deg, #b98238, #fdf1d8 35%, #ecc98c 60%, #c08f49); }
+.hang__bob img { position: relative; width: 100%; height: auto; filter: drop-shadow(0 22px 18px rgba(50, 25, 30, 0.2)); }
+.hang__name { margin-top: 26px; font-size: clamp(28px, 2.5vw, 42px); line-height: 1; }
+.hang__list { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+.hang__price { display: flex; gap: 10px; margin: 12px 0 16px; font-size: 16px; font-weight: 600; }
+.hang__price s { font-weight: 400; color: #766d72; }
+
+@media (max-width: 760px) {
+  .rail { padding: 9svh 0 7svh; }
+  .rail__row { --b: 66vw; grid-template-columns: repeat(4, 78vw); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 8px; }
+  .rail__row::-webkit-scrollbar { display: none; }
+  .rail__row::before { width: calc(312vw + var(--pad) * 2); }
+  .hang { scroll-snap-align: center; }
+}

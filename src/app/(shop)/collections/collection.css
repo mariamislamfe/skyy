@@ -1,0 +1,211 @@
+/* ═══════════════════════ collections: "the rack" — one band per piece, each in its own world ═══════════════════════ */
+.rack__head {
+  padding-top: clamp(28px, 6vh, 72px);
+  padding-bottom: clamp(24px, 4vh, 48px);
+  display: grid;
+  gap: 14px;
+}
+.rack__title {
+  margin: 0;
+  font-size: clamp(56px, 10vw, 168px);
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+}
+.rack__title em {
+  font-style: italic;
+}
+.rack__intro {
+  font-size: 18px;
+  max-width: 46ch;
+  margin: 0;
+}
+.rack__tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-inline: calc(var(--pad) * -1);
+  padding-inline: var(--pad);
+}
+.rack__tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background 0.2s, color 0.2s;
+}
+.rack__tab:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.rack__tab[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.rack__empty {
+  padding-block: 60px 120px;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.rack__empty .display {
+  font-size: clamp(32px, 4vw, 56px);
+  margin: 0;
+}
+
+.rack__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rack-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 64px);
+  padding: clamp(28px, 6vh, 72px) var(--pad);
+  background: var(--r-bg);
+  color: var(--r-ink);
+  overflow: clip;
+  isolation: isolate;
+  min-height: min(78svh, 720px);
+}
+.rack-row[data-flip="true"] .rack-row__img {
+  order: 2;
+}
+.rack-row__word {
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -0.05em;
+  bottom: -0.22em;
+  font-size: clamp(140px, 24vw, 400px);
+  line-height: 0.8;
+  color: color-mix(in srgb, var(--r-ink) 9%, var(--r-bg));
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rack-row[data-flip="true"] .rack-row__word {
+  inset-inline-end: auto;
+  inset-inline-start: -0.05em;
+}
+.rack-row__img {
+  display: block;
+  /* its own backdrop for the multiply blend (the row is an isolated group) */
+  background: var(--r-bg);
+}
+.rack-row__img img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  transition: transform 0.9s var(--ease-out);
+}
+.rack-row:hover .rack-row__img img {
+  transform: rotate(-2deg) scale(1.03);
+}
+.rack-row__body {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 520px;
+}
+.rack-row__badge {
+  margin-inline-start: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--r-deep);
+  color: var(--r-bg);
+  letter-spacing: 0.04em;
+}
+.rack-row__name {
+  margin: 0;
+  font-size: clamp(44px, 6vw, 96px);
+  line-height: 0.92;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.rack-row__name a::after {
+  /* whole name is the link; keep focus ring tight */
+  content: "";
+}
+.rack-row__tagline {
+  margin: 0;
+  font-size: 17px;
+}
+.rack-row__meta {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.rack-row__rating {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.rack-row__rating svg {
+  width: 13px;
+  height: 13px;
+}
+.rack-row__price {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.rack-row__price s {
+  font-size: 15px;
+  font-weight: 400;
+}
+.rack-row__actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rack-row__more {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  border-bottom: 1px solid currentColor;
+}
+[data-season="signature"] .rack-row .btn {
+  --btn-bg: var(--r-ink);
+  --btn-ink: var(--r-bg);
+}
+
+@media (max-width: 800px) {
+  .rack-row {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    gap: 8px;
+  }
+  .rack-row[data-flip="true"] .rack-row__img {
+    order: 0;
+  }
+  .rack-row__img {
+    width: min(86vw, 420px);
+    justify-self: center;
+  }
+  .rack-row__word {
+    bottom: auto;
+    top: 10%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rack-row__img img {
+    transition: none;
+  }
+}

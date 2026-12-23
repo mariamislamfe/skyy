@@ -1,0 +1,241 @@
+/* ═══════════════════════ checkout: calm, one column of decisions + a receipt ═══════════════════════ */
+.checkout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  gap: clamp(28px, 5vw, 80px);
+  padding-block: clamp(28px, 6vh, 64px) 96px;
+  align-items: start;
+}
+.checkout--loading {
+  min-height: 60vh;
+}
+.checkout__title {
+  font-size: clamp(48px, 7vw, 104px);
+  margin: 8px 0 28px;
+  line-height: 0.9;
+}
+.checkout__title em,
+.checkout-empty em {
+  font-style: italic;
+}
+.checkout__toggle {
+  display: none;
+}
+.co-form {
+  display: grid;
+  gap: 28px;
+}
+.co-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.co-form legend {
+  margin-bottom: 10px;
+}
+.co-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.field__hint {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.co-form [aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px #b3261e;
+}
+.co-pay {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.co-pay p {
+  margin: 0;
+}
+.co-pay__title {
+  font-weight: 600;
+}
+.co-pay__dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 6px var(--ink);
+}
+.co-submit {
+  justify-content: center;
+  min-height: 60px;
+  font-size: 17px;
+}
+.co-fine {
+  font-size: 12px;
+  margin: -14px 0 0;
+}
+.co-fine a {
+  text-decoration: underline;
+}
+
+.co-summary {
+  position: sticky;
+  top: calc(var(--header-h) + 20px);
+}
+.co-summary__inner {
+  display: grid;
+  gap: 16px;
+  padding: 26px;
+  border-radius: 28px;
+  background: var(--paper-2);
+  /* the receipt edge */
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, radial-gradient(circle 6px at 50% 100%, transparent 97%, #000) bottom / 18px 8px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, radial-gradient(circle 6px at 50% 100%, transparent 97%, #000) bottom / 18px 8px repeat-x;
+  padding-bottom: 34px;
+}
+.co-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.co-line {
+  display: grid;
+  grid-template-columns: 60px 1fr auto;
+  gap: 14px;
+  align-items: center;
+}
+.co-line[data-problem="true"] {
+  opacity: 0.55;
+}
+.co-line__img {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+.co-line__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  border-radius: 14px;
+}
+.co-line__qty {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+}
+.co-line__name {
+  display: grid;
+  min-width: 0;
+}
+.co-line__name .display {
+  font-size: 20px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.co-line__name .muted {
+  font-size: 13px;
+}
+.co-totals {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+.co-totals div {
+  display: flex;
+  justify-content: space-between;
+}
+.co-totals dt,
+.co-totals dd {
+  margin: 0;
+}
+.co-totals__total {
+  font-size: 20px;
+  font-weight: 700;
+  padding-top: 8px;
+}
+.co-note {
+  font-size: 12px;
+  margin: 0;
+}
+.co-problems ul {
+  margin: 6px 0 10px;
+  padding-inline-start: 18px;
+}
+.co-problems p {
+  margin: 0;
+}
+
+.checkout-empty {
+  padding-block: clamp(48px, 12vh, 140px);
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.checkout-empty h1 {
+  font-size: clamp(48px, 8vw, 120px);
+  margin: 0;
+  line-height: 0.9;
+}
+
+@media (max-width: 900px) {
+  .checkout {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .checkout__toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 18px;
+    margin-bottom: 20px;
+    border-radius: 16px;
+    background: var(--paper-2);
+    font-weight: 600;
+  }
+  .co-summary {
+    position: relative;
+    top: 0;
+    order: -1;
+    display: none;
+  }
+  .co-summary[data-open="true"] {
+    display: block;
+    margin: -8px 0 24px;
+  }
+  .checkout__main {
+    display: contents;
+  }
+  .checkout__main > .label,
+  .checkout__title,
+  .checkout__toggle {
+    order: -2;
+  }
+  .co-form {
+    order: 0;
+  }
+  .co-two {
+    grid-template-columns: 1fr;
+  }
+}

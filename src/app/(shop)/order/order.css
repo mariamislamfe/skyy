@@ -1,0 +1,161 @@
+/* ═══════════════════════ order confirmation: the garment tag ═══════════════════════ */
+.order {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+  gap: clamp(28px, 6vw, 96px);
+  padding-block: clamp(32px, 7vh, 80px) 110px;
+  align-items: start;
+}
+.order__hello {
+  display: grid;
+  gap: 22px;
+  justify-items: start;
+}
+.order__title {
+  margin: 0;
+  font-size: clamp(52px, 8vw, 128px);
+  line-height: 0.9;
+  overflow-wrap: anywhere;
+}
+.order__title em {
+  font-style: italic;
+}
+.order__lead {
+  font-size: 19px;
+  max-width: 46ch;
+  margin: 0;
+}
+.order__next {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+  max-width: 56ch;
+}
+.order__next li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 14px;
+  line-height: 1.55;
+}
+.order__next a {
+  text-decoration: underline;
+}
+.order__step {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: 26px;
+  line-height: 1;
+  opacity: 0.5;
+}
+
+.tag {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  padding: 56px 30px 34px;
+  border-radius: 26px 26px 18px 18px;
+  background: var(--s-btn-bg);
+  color: var(--s-btn-ink);
+  clip-path: polygon(18% 0, 82% 0, 100% 9%, 100% 100%, 0 100%, 0 9%);
+  transform: rotate(1.5deg);
+  transform-origin: 50% 0;
+  animation: tag-swing 2.4s var(--ease-out) both;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
+}
+@keyframes tag-swing {
+  0% {
+    transform: rotate(-7deg);
+  }
+  35% {
+    transform: rotate(5deg);
+  }
+  65% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(1.5deg);
+  }
+}
+.tag__hole {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.tag__brand {
+  font-size: 44px;
+  margin: 0;
+  text-align: center;
+}
+.tag .label {
+  text-align: center;
+  opacity: 0.8;
+}
+.tag__items {
+  list-style: none;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px dashed currentColor;
+  display: grid;
+  gap: 10px;
+}
+.tag__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tag__items .display {
+  font-size: 20px;
+}
+.tag .muted {
+  color: inherit;
+  opacity: 0.7;
+}
+.tag__totals {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px dashed currentColor;
+}
+.tag__totals div {
+  display: flex;
+  justify-content: space-between;
+}
+.tag__totals dt,
+.tag__totals dd {
+  margin: 0;
+}
+.tag__total {
+  font-size: 20px;
+  font-weight: 700;
+}
+.tag__ship {
+  padding-top: 14px;
+  border-top: 1px dashed currentColor;
+}
+.tag__ship .label {
+  text-align: start;
+}
+.tag__ship p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .order {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag {
+    animation: none;
+  }
+}
