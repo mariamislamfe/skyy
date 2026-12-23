@@ -8,6 +8,7 @@ import { AddButton, type AddPayload } from "@/components/shop/AddButton";
 import { SeasonAtmosphere } from "@/components/shop/SeasonAtmosphere";
 import { useSeason } from "@/components/shop/SeasonProvider";
 import { createSilk, dyed, FABRICS, mixFabric, type BottleDraw } from "./silk";
+import { createLetters, GLYPHS, TINT } from "./letters";
 import { createSnow } from "./snow";
 import "./atelier.css";
 
@@ -56,21 +57,27 @@ const NOTES: Record<WorldId, Note[]> = {
 };
 
 const SIDE = (i: number) => (i % 2 === 0 ? 1 : -1); // 1st bottom-right, 2nd upper-left, …
-const slopeOf = (i: number) => (i < 0 ? 0.95 : SIDE(i) > 0 ? 0.42 : 1.4); // the cloth keeps clear of the words
+const slopeOf = (i: number) => (SIDE(Math.max(0, i)) > 0 ? 0.42 : 1.4); // the cloth keeps clear of the words
+const mix = (a: string, b: string, t: number) => {
+  const h = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const A = h(/^#[0-9a-f]{6}$/i.test(a) ? a : "#c9587f"), B = h(b);
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(" ")})`;
+};
 const STEP = 1.2; // viewport-heights of scroll per fragrance
 
 export function Atelier({ items: all }: { items: StageItem[] }) {
   const n = all.length;
   const root = useRef<HTMLElement>(null);
   const silkRef = useRef<HTMLCanvasElement>(null);
+  const inkRef = useRef<HTMLCanvasElement>(null);
   const snowRef = useRef<HTMLCanvasElement>(null);
   const { season } = useSeason();
   // at christmas noël opens the show
   const xmas = season.id === "christmas";
   const items = useMemo(() => (xmas ? [...all].sort((a, b) => Number(b.world === "noel") - Number(a.world === "noel")) : all), [all, xmas]);
-  /* the look being worn in the opening */
+  /* the letter that is open right now */
   const [look, setLook] = useState(0);
-  const wear = useRef<(i: number) => void>(() => {});
+  const point = useRef<(i: number) => void>(() => {});
   const lead = items[look] ?? items[0];
   const noelAt = items.findIndex((i) => i.world === "noel");
   const accent = season.id === "signature" || season.id === "christmas" ? "" : season.tokens.accent;
@@ -84,7 +91,6 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
     const bottles = all(".at-bottle"), copies = all(".at-copy"), words = all(".at-word"), dots = all<HTMLButtonElement>(".at-dots button");
     const notes = all(".at-note").map((e) => ({ e, i: +e.dataset.i!, c: NOTES[items[+e.dataset.i!].world][+e.dataset.k!], ox: 0, oy: 0, vx: 0, vy: 0, on: 0 }));
     const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-    const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
     const smooth = (x: number) => x * x * (3 - 2 * x);
 
     /* the photograph paints first; the fabric is woven once the page has loaded */
@@ -105,6 +111,20 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
     const snow = snowRef.current && !reduced && noelAt >= 0 ? createSnow(snowRef.current) : null;
     const fabrics = [accent ? dyed(accent) : FABRICS[items[0].world], ...items.map((i) => FABRICS[i.world])];
 
+    /* four letters, four scents; in other seasons they are cut from the season's own colour */
+    const cut = [...el.querySelectorAll<HTMLElement>(".at-letter")];
+    const letters = inkRef.current && createLetters(inkRef.current, items.slice(0, 4).map((i) => i.world), items.slice(0, 4).map((i, k) => (accent ? [mix(accent, "#ffffff", 0.32 - k * 0.07), mix(accent, "#000000", 0.1 + k * 0.06)] : TINT[i.world])), reduced, () => loop());
+    const away: boolean[] = [];
+    let outWas = "", inked = false, silken = false, hover = -1, auto = -1, beat = 0;
+    point.current = (i) => {
+      hover = i;
+      if (i >= 0) {
+        auto = i;
+        setLook(i);
+      } else beat = 0;
+      loop();
+    };
+
     let W = 0, H = 0, mobile = false, bh = 0, anchor = 0.5;
     const measure = () => {
       W = pin.clientWidth;
@@ -113,32 +133,18 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       bh = mobile ? Math.min(H * 0.45, 440) : Math.min(H * 0.68, 720);
       anchor = mobile ? 0.34 : 0.5;
       pin.style.setProperty("--bh", `${bh}px`);
+      const o = pin.getBoundingClientRect();
+      letters?.layout(W, H, cut.map((c) => c.getBoundingClientRect()).map((b) => ({ x: b.left - o.left, y: b.top - o.top, w: b.width, h: b.height })));
     };
     const target = () => clamp(-el.getBoundingClientRect().top / (H * STEP), 0, n);
 
     measure();
-    let p = target(), last = 0, raf = 0, clock = 0, wind = 0, shown = 0, slow = 0, onScreen = true;
+    let p = target(), last = 0, raf = 0, clock = 0, wind = 0, slow = 0, onScreen = true;
     let mx = 0, my = 0, tx = 0, ty = 0, push = 0;
 
     const place = (i: number) => {
       const s = SIDE(i);
       return mobile ? { x: s * W * 0.12, y: s * H * 0.02, r: s * -9, s: 0.88 } : { x: s * W * 0.2, y: s * H * 0.05, r: s * -10, s: 1 };
-    };
-
-    /* opening: the bottle in its gown. Changing looks is a twirl. */
-    const looks = items.map((_, i) => i).filter((i) => i === 0 || items[i].world !== "noel"); // santa's hat only at christmas
-    const stand = () => (mobile ? { x: W * 0.2, y: H * 0.145, r: 5, h: H * 0.32 } : { x: W * 0.215, y: -H * 0.085, r: 6, h: Math.min(H * 0.6, W * 0.42) });
-    let face = 0, was = 0, next = 0, turn = 1, want = 0, spin = 0, idle = 0, touched = false;
-    const ready = (i: number) => (silk ? silk.has(i) : "flat" in pin.dataset);
-    const choose = (i: number) => {
-      want = i;
-      idle = 0;
-      setLook(i);
-      loop();
-    };
-    wear.current = (i) => {
-      touched = true;
-      choose(i);
     };
 
     const frame = (now: number) => {
@@ -154,38 +160,34 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       mx += (tx - mx) * (1 - Math.exp(-dt * 6));
       my += (ty - my) * (1 - Math.exp(-dt * 6));
       push *= Math.exp(-dt * 1.5);
-      if (silk?.has(0)) shown = Math.min(1, shown + dt / 1.7);
 
-      const S = stand(), heroPose = { x: S.x, y: S.y, r: S.r, s: S.h / bh };
-      if (p > 0.04 && want) choose(0); // the first fragrance is the one that travels on
-      if (!touched && !reduced && p < 0.02 && shown >= 1 && looks.length > 1 && (idle += dt) > 4.6) choose(looks[(looks.indexOf(want) + 1) % looks.length]);
-      if (turn >= 1 && want !== next && ready(want)) {
-        was = next;
-        next = want;
-        turn = 0;
+      if (p < 0.05 && !reduced && hover < 0 && "ink" in pin.dataset) {
+        /* nobody is touching: the letters take turns */
+        beat += dt;
+        if (beat > 3.4) {
+          beat = 0;
+          auto = (auto + 1) % Math.min(4, n);
+          setLook(auto);
+        }
       }
-      if (turn < 1) {
-        turn = reduced ? 1 : Math.min(1, turn + dt / (p > 0.04 ? 0.5 : 1.25));
-        face = turn < 0.5 ? was : next;
+      if (letters) {
+        if (p < 0.56) {
+          letters.draw({ dt, time: clock, mx, my, hot: hover >= 0 ? hover : beat < 2.7 ? auto : -1, q: clamp(p / 0.46) });
+          if (!("ink" in pin.dataset)) pin.dataset.ink = ""; // the drawing takes over from the plain letters
+        }
+        else if (inked) letters.clear();
+        inked = p < 0.56;
       }
-      const tt = smooth(turn), whirl = turn < 1 ? Math.sin(Math.PI * turn) : 0;
-      spin += dt * 0.05 + whirl * dt * 5.5;
       const draw: BottleDraw[] = [];
       const pose: { x: number; y: number }[] = [];
       items.forEach((_, i) => {
-        const P = place(p < 1 && i === face ? 0 : i);
-        const t = i === 0 && p < 1 ? 0 : p - (i + 1); // −1 below, 0 resting, 1 gone through the top
+        const P = place(i);
+        const t = p - (i + 1); // −1 below, 0 resting, 1 gone through the top
+        if (Math.abs(t) > 1.25 && away[i]) return; // far off and already put away
+        away[i] = Math.abs(t) > 1.25;
         let { x, y, r, s } = P;
-        let o = 1, sx = 1;
-        if (p < 1 && (i === 0 || i === face)) {
-          const e = ease(p);
-          x = heroPose.x + (P.x - heroPose.x) * e;
-          y = heroPose.y + (P.y - heroPose.y) * e;
-          r = heroPose.r + (P.r - heroPose.r) * e;
-          s = heroPose.s + (P.s - heroPose.s) * e;
-          if (i !== face) o = 0;
-          if (turn < 1) sx = 0.45 + 0.55 * Math.abs(Math.cos(Math.PI * tt)); // glass has a side, too
-        } else {
+        let o = 1;
+        {
           const k = Math.sign(t) * smooth(clamp(Math.abs(t)));
           x = P.x * (1 - 1.7 * k * k);
           y = P.y - k * H * 1.05;
@@ -197,10 +199,10 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
         r += mx * 2.2;
         pose[i] = { x, y };
         const b = bottles[i];
-        b.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${r}deg) scale(${s * sx}, ${s})`;
+        b.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${r}deg) scale(${s})`;
         b.style.visibility = o ? "visible" : "hidden";
-        if (o) draw.push({ i, x: x / (H / 2), y: -(y + (anchor - 0.5) * H) / (H / 2), h: (bh * s) / (H / 2), rot: (r * Math.PI) / 180, o, sx });
-        if (silk && (Math.abs(p - i - 1) < 1.6 || (p < 0.5 && shown >= 1))) silk.load(i);
+        if (o) draw.push({ i, x: x / (H / 2), y: -(y + (anchor - 0.5) * H) / (H / 2), h: (bh * s) / (H / 2), rot: (r * Math.PI) / 180, o });
+        if (silk && Math.abs(p - i - 1) < 1.2) silk.load(i);
 
         const ct = p - (i + 1), co = 1 - clamp((Math.abs(ct) - 0.16) / 0.24);
         copies[i].style.opacity = String(co);
@@ -213,7 +215,8 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
         dots[i]?.toggleAttribute("aria-current", Math.abs(ct) < 0.5);
       });
 
-      pin.style.setProperty("--p", clamp(p / 0.5).toFixed(4));
+      const out = clamp(p / 0.5).toFixed(4);
+      if (out !== outWas) pin.style.setProperty("--p", (outWas = out)); // it restyles the whole stage, so only when it changes
       hero.style.visibility = p > 0.5 ? "hidden" : "visible";
       hero.inert = p > 0.3;
 
@@ -226,7 +229,7 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
           a.e.style.visibility = "hidden";
           continue;
         }
-        const s = SIDE(a.i), P = pose[a.i], k = +a.e.dataset.k!;
+        const s = SIDE(a.i), P = pose[a.i] ?? place(a.i), k = +a.e.dataset.k!;
         const fx = Math.sin(clock * 0.7 + k * 2.1) * 7 * a.c.d, fy = Math.cos(clock * 0.6 + k * 1.7) * 10 * a.c.d;
         const X = P.x + a.c.x * s * bh * (1.75 - 0.75 * a.on) + mx * -26 * a.c.d + fx, Y = P.y + a.c.y * bh * (1.5 - 0.5 * a.on) - t * H * 0.4 * a.c.d + my * -16 * a.c.d + fy;
         const dx = X + a.ox - (tx * W) / 2, dy = Y + a.oy + (anchor - 0.5) * H - (ty * H) / 2, r = Math.hypot(dx, dy), R = bh * 0.26;
@@ -250,16 +253,12 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       if (silk) {
         const seg = Math.min(n - 1, Math.floor(p)), f = p - seg; // seg 0: hero → first fragrance
         const e = smooth(clamp((f - 0.15) / 0.7));
-        const from = seg === 0 ? heroPose : place(seg - 1), to = place(seg);
-        const swell = seg === 0 ? Math.sin(Math.PI * f) ** 2 * 0.12 : Math.sin(Math.PI * f) ** 4;
+        const from = place(Math.max(0, seg - 1)), to = place(seg);
+        const swell = Math.sin(Math.PI * f) ** 4;
         const ax = from.x + (to.x - from.x) * e, ay = from.y + (to.y - from.y) * e;
-        const drape = seg === 0 ? 0 : 1;
         const bs = from.s + (to.s - from.s) * e;
-        const worn = (i: number) => (i === 0 ? fabrics[0] : FABRICS[items[i].world]);
-        const cloth = mixFabric(seg === 0 ? mixFabric(worn(was), worn(next), tt) : fabrics[seg], fabrics[seg + 1], e);
-        const m = 1 - smooth(clamp(p / 0.62)), u = shown - 1;
-        cloth.sheer *= 1 - m;
-        silk.draw({
+        const cloth = mixFabric(fabrics[seg], fabrics[seg + 1], e);
+        if (p > 0.32 || silken) silk.draw({
           time: clock,
           fabric: { ...cloth, width: cloth.width * (mobile ? 0.62 : 1) },
           seed: (seg + e) * 1.9,
@@ -267,30 +266,19 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
           by: -(ay + (anchor - 0.5) * H + bh * bs * (mobile ? 0.19 : 0.27)) / (H / 2),
           radius: ((bh * bs) / H) * 0.5,
           slope: mobile ? 0.12 : slopeOf(seg - 1) + (slopeOf(seg) - slopeOf(seg - 1)) * e,
-          wrap: 1 - drape * Math.sin(Math.PI * f) ** 2,
+          wrap: 1 - Math.sin(Math.PI * f) ** 2,
           swell,
           narrow: mobile ? 0.1 : 0.125,
           wind,
-          reveal: shown > 0 ? 1 : 0,
+          reveal: seg ? 1 : smooth(clamp((p - 0.33) / 0.13)), // the cloth sweeps in once we are inside the letter
           px: tx * (W / H),
           py: -ty,
           push,
-          gown: {
-            m,
-            x: (ax + bh * bs * (mobile ? -0.012 : -0.018)) / (H / 2),
-            waist: -(ay + (anchor - 0.5) * H + bh * bs * 0.2) / (H / 2),
-            w: ((bh * bs) / (H / 2)) * 0.225,
-            len: mobile ? 0.3 : 0.86,
-            hem: mobile ? 0.19 : 0.5,
-            train: mobile ? 0.95 : 2.6,
-            spin,
-            flare: whirl * 0.55,
-            open: Math.max(0.02, 1 + 2.2 * u ** 3 + 1.2 * u * u), // falls, overshoots, settles
-          },
           bottles: draw,
         });
+        silken = p > 0.32;
         /* if the machine can't keep up, give it fewer pixels */
-        if (raw > 0.03 && shown >= 1) slow++;
+        if (raw > 0.03 && p > 0.32) slow++;
         else slow = Math.max(0, slow - 0.5);
         if (slow > 40) {
           slow = 0;
@@ -307,10 +295,6 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       loop();
     };
 
-    if (reduced) {
-      shown = 1;
-      pin.dataset.calm = "";
-    }
     loop();
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -327,13 +311,6 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       ly = e.clientY;
     };
     const tap = () => (push = 1);
-    /* touch the dress: it twirls into the next look */
-    const twirl = (e: MouseEvent) => {
-      if (p > 0.04 || turn < 1 || (e.target as Element).closest("a, button")) return;
-      const r = pin.getBoundingClientRect(), S = stand();
-      if (Math.abs(e.clientX - r.left - W / 2 - S.x) < S.h * 0.5) wear.current(looks[(looks.indexOf(want) + 1) % looks.length]);
-    };
-    pin.addEventListener("click", twirl);
     const size = () => {
       measure();
       silk?.resize();
@@ -356,9 +333,10 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       ro.disconnect();
       removeEventListener("scroll", loop);
       document.removeEventListener("visibilitychange", wake);
-      pin.removeEventListener("click", twirl);
       pin.removeEventListener("pointermove", move);
       pin.removeEventListener("pointerdown", tap);
+      letters?.destroy();
+      delete pin.dataset.ink;
       silk?.destroy();
       bottles.forEach((b) => delete b.dataset.gl);
     };
@@ -378,20 +356,49 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       <div className="at-pin">
         <SeasonAtmosphere />
 
-        <header className="at-hero" data-dressed={accent ? "" : undefined}>
-          <p className="at-hero__pre">SKKY isn’t just a fragrance.</p>
-          <p className="at-foot__cue">
-            touch the dress for the next look
-          </p>
-          <h1 className="at-hero__title display">
-            <span className="at-line">
-              <span>it’s a fashion</span>
-            </span>
-            <span className="at-line">
-              <span>piece.</span>
-            </span>
-          </h1>
+        <header className="at-hero">
+          <div className="at-letters">
+            {items.slice(0, 4).map((it, i) => {
+              const g = GLYPHS[i];
+              return (
+                <button
+                  key={it.world}
+                  type="button"
+                  className="at-letter"
+                  aria-label={`${it.title}: go to this scent`}
+                  onPointerEnter={() => point.current(i)}
+                  onPointerLeave={(e) => e.pointerType === "mouse" && point.current(-1)}
+                  onFocus={(e) => e.currentTarget.matches(":focus-visible") && point.current(i)}
+                  onBlur={() => point.current(-1)}
+                  onClick={(e) => (e.detail === 0 || matchMedia("(hover: hover)").matches) && jump(i)}
+                >
+                  <svg viewBox={`0 0 ${g.w} 130`} aria-hidden="true" style={{ color: accent || TINT[it.world][0] }}>
+                    {"stroke" in g ? <path d={g.stroke} fill="none" stroke="currentColor" strokeWidth="33" /> : <path d={g.fill} fill="currentColor" />}
+                  </svg>
+                </button>
+              );
+            })}
+          </div>
+          <div className="at-line">
+            <h1 className="display at-hero__title">
+              <span className="sr-only">SKKY </span>isn’t just a fragrance.
+              <br />
+              it’s a <em>fashion piece.</em>
+            </h1>
+            <div className="at-now">
+              {season.greeting.en && <p className="label">{season.greeting.en}</p>}
+              <p className="display at-now__name">{lead.title}</p>
+              <p className="at-now__tag">{lead.tagline}</p>
+              <div className="at-now__cta">
+                {lead.quick && <AddButton key={lead.world} item={lead.quick} className="btn" label="add to bag" />}
+                <Link href={`/products/${lead.handle}`} className="st-link">
+                  explore
+                </Link>
+              </div>
+            </div>
+          </div>
         </header>
+        <canvas ref={inkRef} className="at-ink" aria-hidden="true" />
 
         {items.map((it) => (
           <p key={it.world} className="at-word display" data-world={it.world} aria-hidden="true">
@@ -400,9 +407,9 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
         ))}
 
         <div className="at-still">
-          {items.map((it, i) => (
+          {items.map((it) => (
             <div key={it.world} className="at-bottle">
-              <Image src={BOTTLE[it.world]} alt={`${it.title} bottle`} width={620} height={1400} unoptimized priority={i === 0} fetchPriority={i === 0 ? "high" : undefined} loading={i === 0 ? undefined : "lazy"} />
+              <Image src={BOTTLE[it.world]} alt={`${it.title} bottle`} width={620} height={1400} unoptimized loading="lazy" />
             </div>
           ))}
         </div>
@@ -418,31 +425,6 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
           )}
         </div>
         <canvas ref={snowRef} className="at-snow" aria-hidden="true" />
-
-        <div className="at-foot">
-          <div>
-            {season.greeting.en && <p className="label">{season.greeting.en}</p>}
-            <p className="at-foot__lead" aria-live="polite">
-              {lead.title}, dressed in {accent && lead === items[0] ? "the season’s silk" : CLOTH[lead.world]}.
-            </p>
-            <div className="at-looks" role="group" aria-label="try another look">
-              {items.map(
-                (it, i) =>
-                  (i === 0 || it.world !== "noel") && (
-                    <button key={it.world} type="button" onClick={() => wear.current(i)} aria-pressed={it === lead} aria-label={`${it.title} in ${CLOTH[it.world]}`} data-world={it.world}>
-                      <span style={i === 0 && accent ? { background: accent } : undefined} />
-                    </button>
-                  ),
-              )}
-            </div>
-            <div className="at-foot__cta">
-              {lead.quick && <AddButton key={lead.world} item={lead.quick} className="btn" label="add to bag" />}
-              <Link href="/collections/fragrance" className="st-link">
-                all fragrances
-              </Link>
-            </div>
-          </div>
-        </div>
 
         {items.map((it, i) => (
           <div key={it.world} className="at-copy" data-side={SIDE(i) > 0 ? "br" : "tl"}>

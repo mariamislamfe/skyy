@@ -39,7 +39,7 @@ export const mixFabric = (a: Fabric, b: Fabric, t: number): Fabric => {
   return { dark: v(a.dark, b.dark), mid: v(a.mid, b.mid), hi: v(a.hi, b.hi), spec: n(a.spec, b.spec), rim: n(a.rim, b.rim), sheer: n(a.sheer, b.sheer), spark: n(a.spark, b.spark), folds: n(a.folds, b.folds), depth: n(a.depth, b.depth), width: n(a.width, b.width) };
 };
 
-export type BottleDraw = { i: number; x: number; y: number; h: number; rot: number; o: number; sx?: number };
+export type BottleDraw = { i: number; x: number; y: number; h: number; rot: number; o: number };
 export type Frame = {
   time: number;
   fabric: Fabric;
@@ -57,15 +57,13 @@ export type Frame = {
   px: number;
   py: number;
   push: number;
-  /* opening: the cloth is a gown with a train. m 1 → 0 undresses it into the ribbon */
-  gown: { m: number; x: number; waist: number; w: number; len: number; hem: number; train: number; spin: number; flare: number; open: number };
   bottles: BottleDraw[];
 };
 
 const VS = `#version 300 es
 precision highp float;
 in vec2 a;
-uniform float uA,uT,uSeed,uR,uSlope,uWrap,uSwell,uN,uWind,uPush,uFolds,uDepth,uW,uM1,uSpin,uFlare,uOpen; uniform vec3 uG,uH; /* x, waist, waist radius · length, hem, train */
+uniform float uA,uT,uSeed,uR,uSlope,uWrap,uSwell,uN,uWind,uPush,uFolds,uDepth,uW;
 uniform vec2 uB,uP;
 out vec3 vN; out vec3 vT; out vec2 vU; out float vZ; out float vH; out float vX;
 const float PI=3.14159265, LOOP=2.7;
@@ -78,20 +76,6 @@ vec3 curve(float s){
   return vec3(x,y,z);
 }
 float wid(float s){ return mix(uW*(1.+.22*sin(s*2.6+uSeed+uT*.2)),uN,win(s)*uWrap)+uSwell*1.15; }
-float pleat(float g,float q){ return .55*sin(g*9.)+.3*sin(g*16.+1.3+1.2*sin(g*2.))+.26*sin(g*5.+uT*.35)+(.12+.14*(1.-q))*sin(g*29.+2.*sin(g*3.)); }
-/* a strapless gown: fitted at the glass, full at the floor, its train swept to one side */
-vec3 gown(float s,float v){
-  float q=(1.-v)*.5*uOpen, g=s*PI*.5, a=g+uSpin;
-  float full=smoothstep(.06,1.,q); full=mix(full*full,full,.35);
-  float R=uG.z*(1.+.05*cos(g*2.)-.07*smoothstep(.0,.16,q)*(1.-full))+uH.y*full*(1.+uFlare);
-  R*=1.+pleat(a,q)*(.02+.17*pow(q,.75));
-  float sw=sin(uT*.6)*.03+uWind*.05, side=pow(.5-.5*sin(g),1.4);
-  float x=uG.x+R*sin(g)+sw*q*q-uH.z*pow(q,2.6)*side*(1.-uFlare*.9);
-  float z=R*cos(g);
-  float y=uG.y-uH.x*(1.-pow(1.-q,1.35))-z*.2*q+uFlare*.3*q*q+.022*sin(a*6.+uT*.5)*q*q*q+.03*cos(g*2.)*(1.-smoothstep(0.,.12,q));
-  y+=side*uH.z*pow(q,3.)*(.035+.03*sin(x*3.+uT*.6));
-  return vec3(x,y,z*.8);
-}
 vec3 cloth(float s,float v){
   vec3 c=curve(s), t=normalize(curve(s+.01)-curve(s-.01));
   float w=win(s)*uWrap;
@@ -102,7 +86,6 @@ vec3 cloth(float s,float v){
   float q=v*uFolds+1.1*sin(s*3.1+uT*.45+uSeed)+s*2.4;
   float f=sin(q)*.5+.26*sin(q*2.13+s*5.-uT*.6)+.42*sin(v*uFolds*.46-s*7.+uT*.7)+.12*sin(q*4.7+s*9.);
   vec3 p=c+d*v*W+m*f*uDepth*W*(1.+uWind*.7)*(1.-.35*w);
-  if(uM1>0.){ p=mix(p,gown(s,v),uM1); m=mix(m,vec3(0.,.25,.8),uM1); }
   /* the hand in the cloth */
   vec2 e=p.xy-uP; float r=length(e);
   float b=exp(-r*r*7.)*uPush;
@@ -120,7 +103,6 @@ void main(){
   vZ=uR*(cos(PI*s/.36)-turn)*w*uWrap-(1.-w)*.3+uSwell*.55; vX=p.x;
   float q=v*uFolds+1.1*sin(s*3.1+uT*.45+uSeed)+s*2.4;
   vH=sin(q)*.5+.42*sin(v*uFolds*.46-s*7.+uT*.7);
-  if(uM1>0.){ vH=mix(vH,pleat(s*PI*.5+uSpin,(1.-v)*.5)*1.1,uM1); vZ+=uM1*2.; }
   float k=1./(1.-p.z*.16);
   gl_Position=vec4(p.x*k/uA,p.y*k,-p.z*.2,1.);
 }`;
@@ -272,10 +254,8 @@ export function createSilk(canvas: HTMLCanvasElement, srcs: string[], onReady: (
       gl.useProgram(C.p);
       gl.bindVertexArray(sheet);
       gl.enable(gl.DEPTH_TEST);
-      const s: Record<string, number> = { uA: aspect, uT: f.time, uSeed: f.seed, uR: f.radius, uSlope: f.slope, uWrap: f.wrap, uSwell: f.swell, uN: f.narrow, uWind: f.wind, uPush: f.push, uFolds: F.folds, uDepth: F.depth, uW: F.width, uSpec: F.spec, uRim: F.rim, uSheer: F.sheer, uSpark: F.spark, uSide: side, uReveal: f.reveal, uM1: f.gown.m, uSpin: f.gown.spin, uFlare: f.gown.flare, uOpen: f.gown.open };
+      const s: Record<string, number> = { uA: aspect, uT: f.time, uSeed: f.seed, uR: f.radius, uSlope: f.slope, uWrap: f.wrap, uSwell: f.swell, uN: f.narrow, uWind: f.wind, uPush: f.push, uFolds: F.folds, uDepth: F.depth, uW: F.width, uSpec: F.spec, uRim: F.rim, uSheer: F.sheer, uSpark: F.spark, uSide: side, uReveal: f.reveal };
       for (const n in s) gl.uniform1f(C.u(n), s[n]);
-      gl.uniform3f(C.u("uG"), f.gown.x, f.gown.waist, f.gown.w);
-      gl.uniform3f(C.u("uH"), f.gown.len, f.gown.hem, f.gown.train);
       gl.uniform2f(C.u("uB"), f.bx, f.by);
       gl.uniform2f(C.u("uP"), f.px, f.py);
       gl.uniform3fv(C.u("uD"), F.dark);
@@ -283,7 +263,7 @@ export function createSilk(canvas: HTMLCanvasElement, srcs: string[], onReady: (
       gl.uniform3fv(C.u("uHi"), F.hi);
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
     };
-    if (f.gown.m < 0.99) pass(-1); // the gown is all in front of the glass
+    pass(-1);
     gl.useProgram(Q.p);
     gl.bindVertexArray(quad);
     gl.disable(gl.DEPTH_TEST);
@@ -291,7 +271,7 @@ export function createSilk(canvas: HTMLCanvasElement, srcs: string[], onReady: (
       const t = tex[b.i];
       if (!t || t === "loading" || b.o < 0.01) continue;
       gl.bindTexture(gl.TEXTURE_2D, t.t);
-      const hh = b.h / 2, hw = hh * t.ar * (b.sx ?? 1);
+      const hh = b.h / 2, hw = hh * t.ar;
       gl.uniform3f(Q.u("uK"), -b.rot, aspect, 0);
       gl.uniform4f(Q.u("uQ"), b.x + 0.04, b.y - 0.045, hw * 1.5, hh * 1.5);
       gl.uniform4f(Q.u("uO"), b.o, 0.25, 0, 0);

@@ -18,6 +18,8 @@
 
 /* oils */
 .oils2 {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1000px;
   padding-bottom: clamp(80px, 12vh, 140px);
   background: #fff;
 }

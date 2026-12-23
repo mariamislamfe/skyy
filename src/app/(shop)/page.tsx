@@ -6,6 +6,7 @@ import { WORLD_ORDER, type WorldId } from "@/lib/worlds";
 import { firstAvailable, toPayload } from "@/lib/payload";
 import { Atelier, type StageItem } from "@/components/atelier/Atelier";
 import { AddButton } from "@/components/shop/AddButton";
+import { Mix } from "@/components/atelier/Mix";
 import { Rail, type RailSet } from "@/components/atelier/Rail";
 import "./home.css";
 
@@ -66,6 +67,8 @@ export default function Home() {
   return (
     <>
       {items.length > 0 && <Atelier items={items} />}
+
+      <Mix items={items.filter((i) => i.world !== "noel")} />
 
       {sets.length > 0 && <Rail sets={sets} />}
 
