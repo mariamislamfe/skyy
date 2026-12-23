@@ -10,6 +10,7 @@ import { useSeason } from "@/components/shop/SeasonProvider";
 import { createSilk, dyed, FABRICS, mixFabric, type BottleDraw } from "./silk";
 import { createLetters, GLYPHS, TINT } from "./letters";
 import { createSnow } from "./snow";
+import { createSteps } from "./steps";
 import "./atelier.css";
 
 export type StageItem = {
@@ -78,6 +79,7 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
   /* the letter that is open right now */
   const [look, setLook] = useState(0);
   const point = useRef<(i: number) => void>(() => {});
+  const steps = useRef<ReturnType<typeof createSteps> | null>(null);
   const lead = items[look] ?? items[0];
   const noelAt = items.findIndex((i) => i.world === "noel");
   const accent = season.id === "signature" || season.id === "christmas" ? "" : season.tokens.accent;
@@ -324,6 +326,7 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
     const ro = new ResizeObserver(size);
     ro.observe(pin);
     addEventListener("scroll", loop, { passive: true });
+    if (!reduced) steps.current = createSteps(el, n, () => H * STEP);
     document.addEventListener("visibilitychange", wake);
     return () => {
       gone = true;
@@ -332,6 +335,8 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
       io.disconnect();
       ro.disconnect();
       removeEventListener("scroll", loop);
+      steps.current?.destroy();
+      steps.current = null;
       document.removeEventListener("visibilitychange", wake);
       pin.removeEventListener("pointermove", move);
       pin.removeEventListener("pointerdown", tap);
@@ -345,14 +350,12 @@ export function Atelier({ items: all }: { items: StageItem[] }) {
   const jump = (i: number) => {
     const el = root.current;
     if (!el) return;
-    scrollTo({ top: el.getBoundingClientRect().top + scrollY + (i + 1) * STEP * innerHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (steps.current) return steps.current.fly(i + 1);
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY + (i + 1) * STEP * innerHeight });
   };
 
   return (
     <section ref={root} className="atelier" style={{ height: `${(n * STEP + 1) * 100}svh` }} aria-label="the SKKY fragrances">
-      {Array.from({ length: n + 1 }, (_, i) => (
-        <span key={i} className="at-snap" style={{ top: `${i * STEP * 100}svh` }} aria-hidden="true" />
-      ))}
       <div className="at-pin">
         <SeasonAtmosphere />
 
